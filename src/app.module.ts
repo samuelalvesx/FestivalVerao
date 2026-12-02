@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { SecurityModule } from './common/security/security.module';
 import { StorageModule } from './common/storage/storage.module';
 import { InscricoesModule } from './inscricoes/inscricoes.module';
 import { MailModule } from './mail/mail.module';
@@ -23,6 +24,7 @@ import { UsersModule } from './users/users.module';
       },
     ]),
     PrismaModule,
+    SecurityModule,
     StorageModule,
     MailModule,
     UsersModule,

@@ -1,12 +1,14 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
+import { LoginAttemptService } from '../common/security/login-attempt.service';
 import { calcularIdadeExataEmData } from '../common/utils/idade.util';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -33,10 +35,13 @@ export interface AuthUserResponse {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly mailService: MailService,
+    private readonly loginAttemptService: LoginAttemptService,
   ) {}
 
   async cadastrar(dto: CreateUserDto): Promise<AuthUserResponse> {
@@ -97,6 +102,9 @@ export class UsersService {
 
   async login(dto: LoginUserDto): Promise<AuthUserResponse> {
     const email = dto.email.trim().toLowerCase();
+    const attemptKey = `user:${email}`;
+    this.loginAttemptService.verificarBloqueio(attemptKey);
+
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: {
@@ -116,9 +124,11 @@ export class UsersService {
     );
 
     if (!user || !user.ativo || !senhaValida) {
+      this.loginAttemptService.registrarFalha(attemptKey);
       throw new UnauthorizedException('E-mail ou senha inválidos.');
     }
 
+    this.loginAttemptService.limparTentativas(attemptKey);
     return this.montarAuthResponse(user);
   }
 
@@ -175,11 +185,18 @@ export class UsersService {
         },
       });
 
-      await this.mailService.enviarRecuperacaoSenha(
-        user.email,
-        user.nomeCompleto,
-        rawToken,
-      );
+      void Promise.resolve(
+        this.mailService.enviarRecuperacaoSenha(
+          user.email,
+          user.nomeCompleto,
+          rawToken,
+        ),
+      ).catch(() => {
+        // SMTP indisponível nunca pode alterar status HTTP nem vazar token em logs
+        this.logger.error(
+          'Falha operacional ao enviar e-mail de recuperação de senha.',
+        );
+      });
     }
 
     return mensagemPadrao;
