@@ -9,7 +9,10 @@ import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { LoginAttemptService } from '../common/security/login-attempt.service';
-import { calcularIdadeExataEmData } from '../common/utils/idade.util';
+import {
+  calcularIdadeExataEmData,
+  parseDataNascimentoUtc,
+} from '../common/utils/idade.util';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dtos/create-user.dto';
@@ -45,7 +48,7 @@ export class UsersService {
   ) {}
 
   async cadastrar(dto: CreateUserDto): Promise<AuthUserResponse> {
-    const dataNascimento = this.parseDataNascimentoUtc(dto.dataNascimento);
+    const dataNascimento = parseDataNascimentoUtc(dto.dataNascimento);
     const idade = calcularIdadeExataEmData(dataNascimento, new Date());
 
     if (idade < 18) {
@@ -259,29 +262,5 @@ export class UsersService {
       email: user.email,
       dataNascimento: user.dataNascimento,
     };
-  }
-
-  private parseDataNascimentoUtc(isoDate: string): Date {
-    const matchYmd = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
-    if (!matchYmd) {
-      throw new BadRequestException('Data de nascimento inválida.');
-    }
-
-    const ano = Number(matchYmd[1]);
-    const mes = Number(matchYmd[2]);
-    const dia = Number(matchYmd[3]);
-    const dataUtc = new Date(Date.UTC(ano, mes - 1, dia));
-
-    if (
-      Number.isNaN(dataUtc.getTime()) ||
-      dataUtc.getUTCFullYear() !== ano ||
-      dataUtc.getUTCMonth() !== mes - 1 ||
-      dataUtc.getUTCDate() !== dia ||
-      dataUtc.getTime() > Date.now()
-    ) {
-      throw new BadRequestException('Data de nascimento inválida.');
-    }
-
-    return dataUtc;
   }
 }

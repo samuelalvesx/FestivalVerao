@@ -22,7 +22,7 @@ export interface ArquivoSalvo {
   tamanhoBytes: number;
 }
 
-const DEFAULT_MAX_BYTES = 1_048_576; // 1 MB
+const DEFAULT_MAX_BYTES = 1_048_576;
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
@@ -47,10 +47,6 @@ export class StorageService {
       Number.isFinite(rawMax) && rawMax > 0 ? rawMax : DEFAULT_MAX_BYTES;
   }
 
-  /**
-   * Valida limite de tamanho e assinatura binária real (magic bytes),
-   * gravando o arquivo fora da web pública com nome UUID aleatório.
-   */
   async salvarArquivo(buffer: Buffer): Promise<ArquivoSalvo> {
     if (!buffer || buffer.length === 0) {
       throw new BadRequestException('Arquivo vazio.');

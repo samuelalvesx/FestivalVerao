@@ -1,12 +1,7 @@
-/** Remove qualquer caractere não numérico de um CPF. */
 export function limparCpf(valor: string): string {
   return valor.replace(/\D/g, '');
 }
 
-/**
- * Valida formato e os dois dígitos verificadores de um CPF brasileiro.
- * Aceita entrada com ou sem máscara.
- */
 export function validarCpf(valor: string): boolean {
   const cpf = limparCpf(valor);
 

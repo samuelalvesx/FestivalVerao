@@ -376,7 +376,7 @@ describe('InscricoesService', () => {
           },
         ],
       }),
-    ).rejects.toThrow('mesmo CPF do representante');
+    ).rejects.toThrow('1º atleta precisa ter o seu CPF');
 
     await expect(
       service.criarInscricao(userRep, {
@@ -395,7 +395,7 @@ describe('InscricoesService', () => {
           },
         ],
       }),
-    ).rejects.toThrow('data de nascimento do Integrante 1');
+    ).rejects.toThrow('1º atleta precisa ser igual à da sua conta');
 
     await expect(
       service.criarInscricao(userRep, {
@@ -414,7 +414,7 @@ describe('InscricoesService', () => {
           },
         ],
       }),
-    ).rejects.toThrow('não pode constar entre os integrantes');
+    ).rejects.toThrow('Seu CPF aparece na lista de atletas');
   });
 
   it('aplica RN-07 (idade por ano, menor na abertura) e bloqueia responsavelCpf igual ao CPF do atleta', async () => {
@@ -612,7 +612,7 @@ describe('InscricoesService', () => {
         telefoneContato: '(22) 99999-0000',
         emailContato: 'carlos@email.com',
       }),
-    ).rejects.toThrow('data de nascimento do Integrante 1');
+    ).rejects.toThrow('1º atleta precisa continuar igual à da sua conta');
   });
 
   it('cancelarPorRepresentante promove 1º da fila apenas se vagasOcupadasRestantes < limiteVagas', async () => {

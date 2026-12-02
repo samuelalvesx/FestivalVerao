@@ -1,6 +1,9 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   calcularIdadeEsportivaPorAno,
   calcularIdadeExataEmData,
+  mesmaDataUtc,
+  parseDataNascimentoUtc,
 } from './idade.util';
 
 describe('idade.util', () => {
@@ -19,5 +22,35 @@ describe('idade.util', () => {
     expect(
       calcularIdadeExataEmData(nasc, new Date('2027-12-20T00:00:00.000Z')),
     ).toBe(18);
+  });
+
+  it('deve validar parseDataNascimentoUtc contra datas inexistentes, futuras ou inválidas', () => {
+    expect(parseDataNascimentoUtc('1995-05-14')).toEqual(
+      new Date('1995-05-14T00:00:00.000Z'),
+    );
+    expect(() => parseDataNascimentoUtc('2025-02-31')).toThrow(
+      BadRequestException,
+    );
+    expect(() => parseDataNascimentoUtc('2099-01-01')).toThrow(
+      BadRequestException,
+    );
+    expect(() => parseDataNascimentoUtc('data-invalida')).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('deve comparar dia, mês e ano em UTC via mesmaDataUtc', () => {
+    expect(
+      mesmaDataUtc(
+        new Date('1995-05-14T00:00:00.000Z'),
+        new Date('1995-05-14T23:59:59.000Z'),
+      ),
+    ).toBe(true);
+    expect(
+      mesmaDataUtc(
+        new Date('1995-05-14T00:00:00.000Z'),
+        new Date('1995-05-15T00:00:00.000Z'),
+      ),
+    ).toBe(false);
   });
 });
