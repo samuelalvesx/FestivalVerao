@@ -27,6 +27,7 @@ describe('UsersController', () => {
   it('deve delegar cadastro para UsersService', async () => {
     const dto = {
       nomeCompleto: 'Carlos',
+      cpf: '52998224725',
       email: 'carlos@email.com',
       dataNascimento: '1995-05-14',
       senha: 'SenhaForte123',
@@ -51,6 +52,7 @@ describe('UsersController', () => {
     const currentUser = {
       id: 'u1',
       nomeCompleto: 'Carlos',
+      cpf: '52998224725',
       email: 'carlos@email.com',
       dataNascimento: new Date('1995-05-14T00:00:00.000Z'),
     };

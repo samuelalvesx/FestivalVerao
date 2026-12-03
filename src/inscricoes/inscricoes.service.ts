@@ -104,6 +104,7 @@ export interface InscricaoDetalheResponse {
     dataNascimento: Date;
     telefoneContato: string;
     emailContato: string;
+    endereco: string;
     isMenorIdade: boolean;
     responsavelNome: string | null;
     responsavelCpf: string | null;
@@ -125,6 +126,7 @@ interface IntegranteValidado {
   dataNascimento: Date;
   telefoneContato: string;
   emailContato: string;
+  endereco: string;
   isMenorIdade: boolean;
   responsavelNome: string | null;
   responsavelCpf: string | null;
@@ -190,8 +192,8 @@ export class InscricoesService {
   ): Promise<InscricaoDetalheResponse> {
     const agora = new Date();
     const representanteCpf = this.validarCpfObrigatorio(
-      dto.representanteCpf,
-      'CPF do representante inválido.',
+      user.cpf,
+      'CPF do representante inválido na sessão.',
     );
     const representanteTelefone = this.normalizarTelefoneObrigatorio(
       dto.representanteTelefone,
@@ -342,6 +344,7 @@ export class InscricoesService {
                   dataNascimento: item.dataNascimento,
                   telefoneContato: item.telefoneContato,
                   emailContato: item.emailContato,
+                  endereco: item.endereco,
                   isMenorIdade: item.isMenorIdade,
                   responsavelNome: item.responsavelNome,
                   responsavelCpf: item.responsavelCpf,
@@ -552,6 +555,7 @@ export class InscricoesService {
           dataNascimento: validado.dataNascimento,
           telefoneContato: validado.telefoneContato,
           emailContato: validado.emailContato,
+          endereco: validado.endereco,
           isMenorIdade: validado.isMenorIdade,
           responsavelNome: validado.responsavelNome,
           responsavelCpf: validado.responsavelCpf,
@@ -811,6 +815,12 @@ export class InscricoesService {
       `Telefone de contato de ${nomeCompleto || 'integrante'}`,
     );
     const emailContato = input.emailContato.trim().toLowerCase();
+    const endereco = input.endereco.trim();
+    if (endereco.length < 5) {
+      throw new BadRequestException(
+        `Endereço de ${nomeCompleto || 'integrante'} deve ter pelo menos 5 caracteres.`,
+      );
+    }
 
     const idadeEsportiva = calcularIdadeEsportivaPorAno(
       dataNascimento,
@@ -847,6 +857,7 @@ export class InscricoesService {
         dataNascimento,
         telefoneContato,
         emailContato,
+        endereco,
         isMenorIdade: false,
         responsavelNome: null,
         responsavelCpf: null,
@@ -883,6 +894,7 @@ export class InscricoesService {
       dataNascimento,
       telefoneContato,
       emailContato,
+      endereco,
       isMenorIdade: true,
       responsavelNome,
       responsavelCpf,
@@ -1043,6 +1055,7 @@ export class InscricoesService {
         dataNascimento: i.dataNascimento,
         telefoneContato: i.telefoneContato,
         emailContato: i.emailContato,
+        endereco: i.endereco,
         isMenorIdade: i.isMenorIdade,
         responsavelNome: i.responsavelNome,
         responsavelCpf: i.responsavelCpf,

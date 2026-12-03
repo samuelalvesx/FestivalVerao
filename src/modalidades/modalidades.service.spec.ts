@@ -29,7 +29,7 @@ describe('ModalidadesService', () => {
     service = module.get<ModalidadesService>(ModalidadesService);
   });
 
-  it('deve calcular vagas, fila de espera e modoMenorPadrao corretamente para categorias abertas', async () => {
+  it('deve calcular vagas, fila de espera e modoMenorPadrao e omitir contato/coordenador na vitrine pública', async () => {
     mockPrisma.modalidade.findMany.mockResolvedValueOnce([
       {
         id: 'mod-1',
@@ -39,8 +39,6 @@ describe('ModalidadesService', () => {
         local: 'Praia de Itaúna',
         dataResumo: '24/01',
         horarioResumo: '08:00h',
-        contatoNome: 'Organização',
-        contatoWhatsapp: '5522999844441',
         categorias: [
           {
             id: 'cat-1',
@@ -50,7 +48,7 @@ describe('ModalidadesService', () => {
             limiteVagas: 4,
             idadeMinima: 8,
             idadeMaxima: 15,
-            exigeDeclaracaoCategoria: false,
+            exigeDeclaracaoCategoria: true,
             dataHoraInicio: null,
             inscricoesInicio: null,
             inscricoesFim: null,
@@ -88,6 +86,11 @@ describe('ModalidadesService', () => {
     const result = await service.listarPublicas();
 
     expect(result).toHaveLength(1);
+    const modalidadePublica = result[0] as unknown as Record<string, unknown>;
+    expect(modalidadePublica.contatoNome).toBeUndefined();
+    expect(modalidadePublica.contatoWhatsapp).toBeUndefined();
+    expect(modalidadePublica.coordenadorId).toBeUndefined();
+
     const [catEscolinha, catMaster] = result[0].categorias;
 
     expect(catEscolinha.vagasOcupadas).toBe(3);
@@ -95,6 +98,7 @@ describe('ModalidadesService', () => {
     expect(catEscolinha.totalListaEspera).toBe(0);
     expect(catEscolinha.entraEmListaDeEspera).toBe(false);
     expect(catEscolinha.modoMenorPadrao).toBe(true);
+    expect(catEscolinha.exigeDeclaracaoCategoria).toBe(true);
 
     expect(catMaster.vagasOcupadas).toBe(2);
     expect(catMaster.vagasDisponiveis).toBe(0);
@@ -113,8 +117,6 @@ describe('ModalidadesService', () => {
       local: 'Praia de Itaúna',
       dataResumo: '10/01',
       horarioResumo: '10:00h',
-      contatoNome: 'Organização',
-      contatoWhatsapp: '5522999844441',
       categorias: [
         {
           id: 'cat-expired',
@@ -124,7 +126,7 @@ describe('ModalidadesService', () => {
           limiteVagas: 1,
           idadeMinima: null,
           idadeMaxima: null,
-          exigeDeclaracaoCategoria: false,
+          exigeDeclaracaoCategoria: true,
           dataHoraInicio: null,
           inscricoesInicio: null,
           inscricoesFim: new Date('2020-01-01T00:00:00.000Z'),
@@ -137,6 +139,8 @@ describe('ModalidadesService', () => {
     const result = await service.buscarPublicaPorSlug('futmesa');
     const [cat] = result.categorias;
 
+    expect((result as unknown as Record<string, unknown>).contatoNome).toBeUndefined();
+    expect((result as unknown as Record<string, unknown>).contatoWhatsapp).toBeUndefined();
     expect(cat.inscricoesAbertas).toBe(false);
     expect(cat.entraEmListaDeEspera).toBe(false);
   });

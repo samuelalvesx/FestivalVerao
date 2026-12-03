@@ -14,6 +14,7 @@ export interface UserJwtPayload {
 export interface AuthenticatedUser {
   id: string;
   nomeCompleto: string;
+  cpf: string;
   email: string;
   dataNascimento: Date;
 }
@@ -41,6 +42,7 @@ export class UserJwtStrategy extends PassportStrategy(Strategy, 'user-jwt') {
       select: {
         id: true,
         nomeCompleto: true,
+        cpf: true,
         email: true,
         dataNascimento: true,
         ativo: true,
@@ -54,6 +56,7 @@ export class UserJwtStrategy extends PassportStrategy(Strategy, 'user-jwt') {
     return {
       id: user.id,
       nomeCompleto: user.nomeCompleto,
+      cpf: user.cpf,
       email: user.email,
       dataNascimento: user.dataNascimento,
     };

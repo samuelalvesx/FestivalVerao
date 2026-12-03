@@ -17,6 +17,7 @@ describe('InscricoesController', () => {
   const user: AuthenticatedUser = {
     id: 'user-1',
     nomeCompleto: 'Carlos Eduardo',
+    cpf: '52998224725',
     email: 'carlos@email.com',
     dataNascimento: new Date('1995-05-14T00:00:00.000Z'),
   };
@@ -38,7 +39,6 @@ describe('InscricoesController', () => {
     const dto = {
       categoriaId: 'cat-1',
       representanteNaEquipe: true,
-      representanteCpf: '52998224725',
       representanteTelefone: '(22) 99999-0000',
       aceiteTermosLgpd: true,
       integrantes: [],
@@ -76,6 +76,7 @@ describe('InscricoesController', () => {
       dataNascimento: '2000-01-10',
       telefoneContato: '(22) 99999-1111',
       emailContato: 'novo@email.com',
+      endereco: 'Rua A, 10 - Centro, Saquarema',
     };
     mockInscricoesService.substituirIntegrante.mockResolvedValueOnce({
       id: 'insc-1',

@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { LoginAttemptService } from '../common/security/login-attempt.service';
+import { limparCpf, validarCpf } from '../common/utils/cpf.util';
 import {
   calcularIdadeExataEmData,
   parseDataNascimentoUtc,
@@ -48,6 +49,10 @@ export class UsersService {
   ) {}
 
   async cadastrar(dto: CreateUserDto): Promise<AuthUserResponse> {
+    if (!validarCpf(dto.cpf)) {
+      throw new BadRequestException('Informe um CPF válido.');
+    }
+
     const dataNascimento = parseDataNascimentoUtc(dto.dataNascimento);
     const idade = calcularIdadeExataEmData(dataNascimento, new Date());
 
@@ -58,13 +63,16 @@ export class UsersService {
     }
 
     const email = dto.email.trim().toLowerCase();
-    const existente = await this.prisma.user.findUnique({
-      where: { email },
+    const cpf = limparCpf(dto.cpf);
+    const existente = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ email }, { cpf }],
+      },
       select: { id: true },
     });
 
     if (existente) {
-      // Tempo constante mesmo quando o e-mail já está cadastrado (anti-enumeração)
+      // Tempo constante mesmo quando o e-mail ou CPF já está cadastrado (anti-enumeração)
       await bcrypt.hash(dto.senha, BCRYPT_ROUNDS);
       throw new BadRequestException(
         'Não foi possível concluir o cadastro. Verifique os dados ou faça login.',
@@ -77,6 +85,7 @@ export class UsersService {
       const user = await this.prisma.user.create({
         data: {
           nomeCompleto: dto.nomeCompleto.trim(),
+          cpf,
           email,
           passwordHash,
           dataNascimento,
@@ -84,6 +93,7 @@ export class UsersService {
         select: {
           id: true,
           nomeCompleto: true,
+          cpf: true,
           email: true,
           dataNascimento: true,
         },
@@ -113,6 +123,7 @@ export class UsersService {
       select: {
         id: true,
         nomeCompleto: true,
+        cpf: true,
         email: true,
         dataNascimento: true,
         passwordHash: true,
@@ -141,6 +152,7 @@ export class UsersService {
       select: {
         id: true,
         nomeCompleto: true,
+        cpf: true,
         email: true,
         dataNascimento: true,
         ativo: true,
@@ -259,6 +271,7 @@ export class UsersService {
     return {
       id: user.id,
       nomeCompleto: user.nomeCompleto,
+      cpf: user.cpf,
       email: user.email,
       dataNascimento: user.dataNascimento,
     };

@@ -223,13 +223,18 @@ export const MODALIDADES_INICIAIS: SeedModalidadeInput[] = [
     contatoNome: 'Ernane',
     contatoWhatsapp: '5521980955488',
     categorias: [
-      { nome: 'Masculina Junior', slug: 'canoa-oc6-masculina-junior', tamanhoEquipe: 6, limiteVagas: 12 },
-      { nome: 'Masculina Open', slug: 'canoa-oc6-masculina-open', tamanhoEquipe: 6, limiteVagas: 12 },
-      { nome: 'Feminina Junior', slug: 'canoa-oc6-feminina-junior', tamanhoEquipe: 6, limiteVagas: 12 },
-      { nome: 'Feminina Open', slug: 'canoa-oc6-feminina-open', tamanhoEquipe: 6, limiteVagas: 12 },
-      { nome: 'Mista 40+', slug: 'canoa-oc6-mista-40', tamanhoEquipe: 6, limiteVagas: 12, idadeMinima: 40 },
-      { nome: 'Mista 55+', slug: 'canoa-oc6-mista-55', tamanhoEquipe: 6, limiteVagas: 12, idadeMinima: 55 },
-      { nome: 'Mista Open', slug: 'canoa-oc6-mista-open', tamanhoEquipe: 6, limiteVagas: 12 },
+      { nome: 'Masculina Open', slug: 'canoa-oc6-masculina-open', tamanhoEquipe: 6, limiteVagas: 7 },
+      { nome: 'Feminina Open', slug: 'canoa-oc6-feminina-open', tamanhoEquipe: 6, limiteVagas: 7 },
+      { nome: 'Mista Open', slug: 'canoa-oc6-mista-open', tamanhoEquipe: 6, limiteVagas: 10 },
+      { nome: 'Masculina 40+', slug: 'canoa-oc6-masculina-40', tamanhoEquipe: 6, limiteVagas: 7, idadeMinima: 40 },
+      { nome: 'Feminina 40+', slug: 'canoa-oc6-feminina-40', tamanhoEquipe: 6, limiteVagas: 7, idadeMinima: 40 },
+      { nome: 'Mista 40+', slug: 'canoa-oc6-mista-40', tamanhoEquipe: 6, limiteVagas: 7, idadeMinima: 40 },
+      { nome: 'Masculina 50+', slug: 'canoa-oc6-masculina-50', tamanhoEquipe: 6, limiteVagas: 7, idadeMinima: 50 },
+      { nome: 'Feminina 50+', slug: 'canoa-oc6-feminina-50', tamanhoEquipe: 6, limiteVagas: 7, idadeMinima: 50 },
+      { nome: 'Mista 50+', slug: 'canoa-oc6-mista-50', tamanhoEquipe: 6, limiteVagas: 7, idadeMinima: 50 },
+      { nome: 'Masculina 60+', slug: 'canoa-oc6-masculina-60', tamanhoEquipe: 6, limiteVagas: 7, idadeMinima: 60 },
+      { nome: 'Feminina 60+', slug: 'canoa-oc6-feminina-60', tamanhoEquipe: 6, limiteVagas: 7, idadeMinima: 60 },
+      { nome: 'Mista 60+', slug: 'canoa-oc6-mista-60', tamanhoEquipe: 6, limiteVagas: 10, idadeMinima: 60 },
     ],
   },
   {
@@ -336,6 +341,7 @@ async function main() {
           limiteVagas: cat.limiteVagas,
           idadeMinima: cat.idadeMinima ?? null,
           idadeMaxima: cat.idadeMaxima ?? null,
+          exigeDeclaracaoCategoria: true,
         },
         create: {
           modalidadeId: modalidade.id,
@@ -345,10 +351,24 @@ async function main() {
           limiteVagas: cat.limiteVagas,
           idadeMinima: cat.idadeMinima ?? null,
           idadeMaxima: cat.idadeMaxima ?? null,
+          exigeDeclaracaoCategoria: true,
         },
       });
     }
   }
+
+  await prisma.categoria.deleteMany({
+    where: {
+      slug: {
+        in: [
+          'canoa-oc6-masculina-junior',
+          'canoa-oc6-feminina-junior',
+          'canoa-oc6-mista-55',
+        ],
+      },
+      inscricoes: { none: {} },
+    },
+  });
 }
 
 if (require.main === module) {
