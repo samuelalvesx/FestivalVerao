@@ -77,6 +77,20 @@ export class IntegranteInputDto {
   })
   emailContato!: string;
 
+  @ApiProperty({
+    example: 'Rua das Flores, 120 - Centro, Saquarema',
+    description: 'Endereço do integrante (máximo de 191 caracteres)',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'Endereço do integrante é obrigatório.' })
+  @MinLength(5, {
+    message: 'Endereço do integrante deve ter pelo menos 5 caracteres.',
+  })
+  @MaxLength(191, {
+    message: 'Endereço do integrante deve ter no máximo 191 caracteres.',
+  })
+  endereco!: string;
+
   @ApiPropertyOptional({
     example: 'Marcos Paulo Costa',
     description: 'Nome completo do responsável legal (obrigatório para menores)',
@@ -116,17 +130,6 @@ export class CreateInscricaoDto {
   })
   @IsBoolean({ message: 'representanteNaEquipe deve ser booleano.' })
   representanteNaEquipe!: boolean;
-
-  @ApiProperty({
-    example: '52998224725',
-    description: 'CPF válido do representante autenticado',
-  })
-  @IsString()
-  @IsNotEmpty({ message: 'CPF do representante é obrigatório.' })
-  @MaxLength(14, {
-    message: 'CPF do representante deve ter no máximo 14 caracteres.',
-  })
-  representanteCpf!: string;
 
   @ApiProperty({
     example: '(22) 99888-7766',

@@ -25,10 +25,12 @@ describe('InscricoesService', () => {
   const CPF_ATLETA_3 = '11144477735';
   const CPF_ATLETA_4 = '12345678909';
   const CPF_RESP = '00000000191';
+  const ENDERECO_PADRAO = 'Rua das Flores, 120 - Centro, Saquarema';
 
   const userRep: AuthenticatedUser = {
     id: 'user-1',
     nomeCompleto: 'Carlos Eduardo',
+    cpf: CPF_REP,
     email: 'carlos@email.com',
     dataNascimento: new Date('1995-05-14T00:00:00.000Z'),
   };
@@ -42,7 +44,7 @@ describe('InscricoesService', () => {
     limiteVagas: 16,
     idadeMinima: null,
     idadeMaxima: null,
-    exigeDeclaracaoCategoria: false,
+    exigeDeclaracaoCategoria: true,
     dataHoraInicio: new Date('2027-01-20T10:00:00.000Z'),
     inscricoesInicio: new Date('2026-11-01T00:00:00.000Z'),
     inscricoesFim: new Date('2027-12-31T23:59:59.000Z'),
@@ -152,6 +154,7 @@ describe('InscricoesService', () => {
         dataNascimento: new Date('1995-05-14T00:00:00.000Z'),
         telefoneContato: '(22) 99999-0000',
         emailContato: 'carlos@email.com',
+        endereco: ENDERECO_PADRAO,
         isMenorIdade: false,
         responsavelNome: null,
         responsavelCpf: null,
@@ -164,6 +167,7 @@ describe('InscricoesService', () => {
         dataNascimento: new Date('2000-02-10T00:00:00.000Z'),
         telefoneContato: '(22) 99999-1111',
         emailContato: 'ana@email.com',
+        endereco: 'Av. Litorânea, 50 - Itaúna, Saquarema',
         isMenorIdade: false,
         responsavelNome: null,
         responsavelCpf: null,
@@ -173,7 +177,7 @@ describe('InscricoesService', () => {
     ...overrides,
   });
 
-  it('cria inscrição ocupando vaga aquisicionando lock Modalidade -> Categoria', async () => {
+  it('cria inscrição puxando CPF da sessão, persistindo endereço e exigindo DECLARACAO_CATEGORIA por atleta', async () => {
     prismaMock.categoria.findUnique.mockResolvedValueOnce({
       id: 'cat-1',
       modalidadeId: 'mod-1',
@@ -185,7 +189,6 @@ describe('InscricoesService', () => {
     const result = await service.criarInscricao(userRep, {
       categoriaId: 'cat-1',
       representanteNaEquipe: true,
-      representanteCpf: '529.982.247-25',
       representanteTelefone: '(22) 99999-0000',
       aceiteTermosLgpd: true,
       integrantes: [
@@ -195,6 +198,7 @@ describe('InscricoesService', () => {
           dataNascimento: '1995-05-14',
           telefoneContato: '(22) 99999-0000',
           emailContato: 'carlos@email.com',
+          endereco: `  ${ENDERECO_PADRAO}  `,
         },
         {
           nomeCompleto: 'Ana Souza',
@@ -202,6 +206,7 @@ describe('InscricoesService', () => {
           dataNascimento: '2000-02-10',
           telefoneContato: '(22) 99999-1111',
           emailContato: 'ana@email.com',
+          endereco: 'Av. Litorânea, 50 - Itaúna, Saquarema',
         },
       ],
     });
@@ -221,12 +226,25 @@ describe('InscricoesService', () => {
         data: expect.objectContaining({
           status: InscricaoStatus.PENDENTE_DOCUMENTOS,
           representanteCpf: CPF_REP,
+          integrantes: {
+            create: expect.arrayContaining([
+              expect.objectContaining({
+                endereco: ENDERECO_PADRAO,
+              }),
+            ]),
+          },
         }),
       }),
     );
     expect(result.status).toBe(InscricaoStatus.PENDENTE_DOCUMENTOS);
     expect(result.posicaoFilaEspera).toBeNull();
-    expect(result.requisitosDocumentais).toHaveLength(4);
+    expect(result.integrantes[0].endereco).toBe(ENDERECO_PADRAO);
+    expect(result.requisitosDocumentais).toHaveLength(6);
+    expect(
+      result.requisitosDocumentais.filter(
+        (r) => r.tipo === DocumentoTipo.DECLARACAO_CATEGORIA,
+      ),
+    ).toHaveLength(2);
   });
 
   it('envia inscrição para LISTA_DE_ESPERA quando categoria está lotada e calcula posição dinâmica', async () => {
@@ -246,7 +264,6 @@ describe('InscricoesService', () => {
     const result = await service.criarInscricao(userRep, {
       categoriaId: 'cat-1',
       representanteNaEquipe: true,
-      representanteCpf: CPF_REP,
       representanteTelefone: '(22) 99999-0000',
       aceiteTermosLgpd: true,
       integrantes: [
@@ -256,6 +273,7 @@ describe('InscricoesService', () => {
           dataNascimento: '1995-05-14',
           telefoneContato: '(22) 99999-0000',
           emailContato: 'carlos@email.com',
+          endereco: ENDERECO_PADRAO,
         },
         {
           nomeCompleto: 'Ana Souza',
@@ -263,6 +281,7 @@ describe('InscricoesService', () => {
           dataNascimento: '2000-02-10',
           telefoneContato: '(22) 99999-1111',
           emailContato: 'ana@email.com',
+          endereco: 'Rua B, 40 - Bacaxá',
         },
       ],
     });
@@ -277,7 +296,7 @@ describe('InscricoesService', () => {
     expect(result.posicaoFilaEspera).toBe(3);
   });
 
-  it('bloqueia quando modalidade está inativa, tamanhoEquipe diverge ou falta nomeEquipe em quarteto', async () => {
+  it('bloqueia quando modalidade está inativa, falta nomeEquipe em quarteto ou endereço contém só espaços', async () => {
     prismaMock.categoria.findUnique.mockResolvedValue({
       id: 'cat-1',
       modalidadeId: 'mod-1',
@@ -293,7 +312,6 @@ describe('InscricoesService', () => {
       service.criarInscricao(userRep, {
         categoriaId: 'cat-1',
         representanteNaEquipe: true,
-        representanteCpf: CPF_REP,
         representanteTelefone: '(22) 99999-0000',
         aceiteTermosLgpd: true,
         integrantes: [
@@ -303,6 +321,7 @@ describe('InscricoesService', () => {
             dataNascimento: '1995-05-14',
             telefoneContato: '(22) 99999-0000',
             emailContato: 'carlos@email.com',
+            endereco: ENDERECO_PADRAO,
           },
         ],
       }),
@@ -316,7 +335,6 @@ describe('InscricoesService', () => {
       service.criarInscricao(userRep, {
         categoriaId: 'cat-1',
         representanteNaEquipe: true,
-        representanteCpf: CPF_REP,
         representanteTelefone: '(22) 99999-0000',
         aceiteTermosLgpd: true,
         integrantes: [
@@ -326,6 +344,7 @@ describe('InscricoesService', () => {
             dataNascimento: '1995-05-14',
             telefoneContato: '(22) 99999-0000',
             emailContato: 'carlos@email.com',
+            endereco: ENDERECO_PADRAO,
           },
           {
             nomeCompleto: 'Atleta 2',
@@ -333,6 +352,7 @@ describe('InscricoesService', () => {
             dataNascimento: '2000-01-01',
             telefoneContato: '(22) 99999-0001',
             emailContato: 'a2@email.com',
+            endereco: ENDERECO_PADRAO,
           },
           {
             nomeCompleto: 'Atleta 3',
@@ -340,6 +360,7 @@ describe('InscricoesService', () => {
             dataNascimento: '2000-01-02',
             telefoneContato: '(22) 99999-0002',
             emailContato: 'a3@email.com',
+            endereco: ENDERECO_PADRAO,
           },
           {
             nomeCompleto: 'Atleta 4',
@@ -347,10 +368,34 @@ describe('InscricoesService', () => {
             dataNascimento: '2000-01-03',
             telefoneContato: '(22) 99999-0003',
             emailContato: 'a4@email.com',
+            endereco: ENDERECO_PADRAO,
           },
         ],
       }),
     ).rejects.toThrow('Nome da equipe é obrigatório');
+
+    txMock.categoria.findUnique.mockResolvedValueOnce(
+      criarCategoriaBase({ tamanhoEquipe: 1 }),
+    );
+
+    await expect(
+      service.criarInscricao(userRep, {
+        categoriaId: 'cat-1',
+        representanteNaEquipe: true,
+        representanteTelefone: '(22) 99999-0000',
+        aceiteTermosLgpd: true,
+        integrantes: [
+          {
+            nomeCompleto: 'Carlos Eduardo',
+            cpf: CPF_REP,
+            dataNascimento: '1995-05-14',
+            telefoneContato: '(22) 99999-0000',
+            emailContato: 'carlos@email.com',
+            endereco: '     ',
+          },
+        ],
+      }),
+    ).rejects.toThrow('pelo menos 5 caracteres');
   });
 
   it('valida coerência de representanteNaEquipe (CPF/dataNascimento) e impede infiltração quando false', async () => {
@@ -363,7 +408,6 @@ describe('InscricoesService', () => {
       service.criarInscricao(userRep, {
         categoriaId: 'cat-1',
         representanteNaEquipe: true,
-        representanteCpf: CPF_REP,
         representanteTelefone: '(22) 99999-0000',
         aceiteTermosLgpd: true,
         integrantes: [
@@ -373,6 +417,7 @@ describe('InscricoesService', () => {
             dataNascimento: '1995-05-14',
             telefoneContato: '(22) 99999-0000',
             emailContato: 'carlos@email.com',
+            endereco: ENDERECO_PADRAO,
           },
         ],
       }),
@@ -382,7 +427,6 @@ describe('InscricoesService', () => {
       service.criarInscricao(userRep, {
         categoriaId: 'cat-1',
         representanteNaEquipe: true,
-        representanteCpf: CPF_REP,
         representanteTelefone: '(22) 99999-0000',
         aceiteTermosLgpd: true,
         integrantes: [
@@ -392,6 +436,7 @@ describe('InscricoesService', () => {
             dataNascimento: '1996-05-14',
             telefoneContato: '(22) 99999-0000',
             emailContato: 'carlos@email.com',
+            endereco: ENDERECO_PADRAO,
           },
         ],
       }),
@@ -401,7 +446,6 @@ describe('InscricoesService', () => {
       service.criarInscricao(userRep, {
         categoriaId: 'cat-1',
         representanteNaEquipe: false,
-        representanteCpf: CPF_REP,
         representanteTelefone: '(22) 99999-0000',
         aceiteTermosLgpd: true,
         integrantes: [
@@ -411,6 +455,7 @@ describe('InscricoesService', () => {
             dataNascimento: '1995-05-14',
             telefoneContato: '(22) 99999-0000',
             emailContato: 'carlos@email.com',
+            endereco: ENDERECO_PADRAO,
           },
         ],
       }),
@@ -437,7 +482,6 @@ describe('InscricoesService', () => {
       service.criarInscricao(userRep, {
         categoriaId: 'cat-1',
         representanteNaEquipe: false,
-        representanteCpf: CPF_REP,
         representanteTelefone: '(22) 99999-0000',
         aceiteTermosLgpd: true,
         integrantes: [
@@ -447,6 +491,7 @@ describe('InscricoesService', () => {
             dataNascimento: '2009-12-15',
             telefoneContato: '(22) 99999-1111',
             emailContato: 'resp@email.com',
+            endereco: ENDERECO_PADRAO,
             responsavelNome: 'Mãe Responsável',
             responsavelCpf: CPF_ATLETA_2,
           },
@@ -459,7 +504,6 @@ describe('InscricoesService', () => {
     await service.criarInscricao(userRep, {
       categoriaId: 'cat-1',
       representanteNaEquipe: false,
-      representanteCpf: CPF_REP,
       representanteTelefone: '(22) 99999-0000',
       aceiteTermosLgpd: true,
       integrantes: [
@@ -469,6 +513,7 @@ describe('InscricoesService', () => {
           dataNascimento: '2009-12-15',
           telefoneContato: '(22) 99999-1111',
           emailContato: 'resp@email.com',
+          endereco: ENDERECO_PADRAO,
           responsavelNome: 'Mãe Responsável',
           responsavelCpf: CPF_RESP,
         },
@@ -507,7 +552,6 @@ describe('InscricoesService', () => {
       service.criarInscricao(userRep, {
         categoriaId: 'cat-1',
         representanteNaEquipe: true,
-        representanteCpf: CPF_REP,
         representanteTelefone: '(22) 99999-0000',
         aceiteTermosLgpd: true,
         integrantes: [
@@ -517,6 +561,7 @@ describe('InscricoesService', () => {
             dataNascimento: '1995-05-14',
             telefoneContato: '(22) 99999-0000',
             emailContato: 'carlos@email.com',
+            endereco: ENDERECO_PADRAO,
           },
         ],
       }),
@@ -533,7 +578,7 @@ describe('InscricoesService', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('substituirIntegrante apaga docs apenas pós-commit e preserva PENDENTE_CORRECAO de outro membro', async () => {
+  it('substituirIntegrante atualiza endereço, apaga docs apenas pós-commit e preserva PENDENTE_CORRECAO de outro membro', async () => {
     prismaMock.inscricao.findUnique.mockResolvedValueOnce({
       userId: 'user-1',
       categoriaId: 'cat-1',
@@ -584,8 +629,17 @@ describe('InscricoesService', () => {
       dataNascimento: '1999-07-10',
       telefoneContato: '(22) 99999-2222',
       emailContato: 'novo@email.com',
+      endereco: 'Rua Nova, 99 - Bacaxá, Saquarema',
     });
 
+    expect(txMock.integranteInscricao.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'int-2' },
+        data: expect.objectContaining({
+          endereco: 'Rua Nova, 99 - Bacaxá, Saquarema',
+        }),
+      }),
+    );
     expect(txMock.documentoInscricao.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['doc-int2-id'] } },
     });
@@ -611,6 +665,7 @@ describe('InscricoesService', () => {
         dataNascimento: '1990-01-01',
         telefoneContato: '(22) 99999-0000',
         emailContato: 'carlos@email.com',
+        endereco: ENDERECO_PADRAO,
       }),
     ).rejects.toThrow('1º atleta precisa continuar igual à da sua conta');
   });
