@@ -25,7 +25,7 @@ import {
 } from './inscricoes.service';
 
 @ApiTags('Inscrições (Representante 18+)')
-@ApiBearerAuth()
+@ApiBearerAuth('user-jwt')
 @UseGuards(UserJwtGuard)
 @Controller('inscricoes')
 export class InscricoesController {
