@@ -20,6 +20,15 @@ export class CreateUserDto {
   nomeCompleto!: string;
 
   @ApiProperty({
+    example: '52998224725',
+    description: 'CPF válido do representante (com ou sem máscara)',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'CPF é obrigatório.' })
+  @MaxLength(14, { message: 'CPF deve ter no máximo 14 caracteres.' })
+  cpf!: string;
+
+  @ApiProperty({
     example: 'carlos@email.com',
     description: 'E-mail único usado para login do representante',
   })

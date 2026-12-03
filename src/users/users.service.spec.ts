@@ -26,6 +26,8 @@ jest.mock('bcryptjs', () => {
 describe('UsersService', () => {
   let service: UsersService;
 
+  const CPF_VALIDO = '52998224725';
+
   const mockPrisma = {
     user: {
       findUnique: jest.fn(),
@@ -66,17 +68,19 @@ describe('UsersService', () => {
   });
 
   describe('cadastrar', () => {
-    it('deve cadastrar usuário maior de 18 anos com senha hasheada e retornar accessToken sem vazar passwordHash', async () => {
-      mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+    it('deve cadastrar usuário maior de 18 anos com CPF único e senha hasheada sem vazar passwordHash', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
       mockPrisma.user.create.mockImplementationOnce(async ({ data }) => ({
         id: 'user-1',
         nomeCompleto: data.nomeCompleto,
+        cpf: data.cpf,
         email: data.email,
         dataNascimento: data.dataNascimento,
       }));
 
       const res = await service.cadastrar({
         nomeCompleto: '  Carlos Eduardo  ',
+        cpf: '529.982.247-25',
         email: '  Carlos@Email.com ',
         dataNascimento: '1995-05-14',
         senha: 'SenhaForte123',
@@ -86,12 +90,14 @@ describe('UsersService', () => {
       expect(res.user).toEqual({
         id: 'user-1',
         nomeCompleto: 'Carlos Eduardo',
+        cpf: CPF_VALIDO,
         email: 'carlos@email.com',
         dataNascimento: new Date('1995-05-14T00:00:00.000Z'),
       });
       expect((res.user as unknown as Record<string, unknown>).passwordHash).toBeUndefined();
 
       const createArgs = mockPrisma.user.create.mock.calls[0][0];
+      expect(createArgs.data.cpf).toBe(CPF_VALIDO);
       expect(createArgs.data.passwordHash).not.toBe('SenhaForte123');
       expect(
         await bcrypt.compare('SenhaForte123', createArgs.data.passwordHash),
@@ -103,12 +109,27 @@ describe('UsersService', () => {
       });
     });
 
+    it('deve rejeitar cadastro com CPF inválido', async () => {
+      await expect(
+        service.cadastrar({
+          nomeCompleto: 'Carlos Eduardo',
+          cpf: '111.111.111-11',
+          email: 'carlos@email.com',
+          dataNascimento: '1995-05-14',
+          senha: 'SenhaForte123',
+        }),
+      ).rejects.toThrow('Informe um CPF válido.');
+
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
+
     it('deve rejeitar cadastro de menor de 18 anos', async () => {
       const anoMenor = new Date().getUTCFullYear() - 15;
 
       await expect(
         service.cadastrar({
           nomeCompleto: 'Atleta Jovem',
+          cpf: CPF_VALIDO,
           email: 'jovem@email.com',
           dataNascimento: `${anoMenor}-01-01`,
           senha: 'SenhaForte123',
@@ -118,13 +139,14 @@ describe('UsersService', () => {
       expect(mockPrisma.user.create).not.toHaveBeenCalled();
     });
 
-    it('deve executar hash dummy e lançar erro genérico sem enumeração quando e-mail já existir', async () => {
-      mockPrisma.user.findUnique.mockResolvedValueOnce({ id: 'existente-1' });
+    it('deve executar hash dummy e lançar erro genérico sem enumeração quando e-mail ou CPF já existir', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({ id: 'existente-1' });
 
       await expect(
         service.cadastrar({
           nomeCompleto: 'Outro Nome',
-          email: 'existente@email.com',
+          cpf: CPF_VALIDO,
+          email: 'outro@email.com',
           dataNascimento: '1990-01-10',
           senha: 'SenhaForte123',
         }),
@@ -132,6 +154,10 @@ describe('UsersService', () => {
         'Não foi possível concluir o cadastro. Verifique os dados ou faça login.',
       );
 
+      expect(mockPrisma.user.findFirst).toHaveBeenCalledWith({
+        where: { OR: [{ email: 'outro@email.com' }, { cpf: CPF_VALIDO }] },
+        select: { id: true },
+      });
       expect(bcrypt.hash).toHaveBeenCalledTimes(1);
       expect(mockPrisma.user.create).not.toHaveBeenCalled();
     });
@@ -143,6 +169,7 @@ describe('UsersService', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-1',
         nomeCompleto: 'Carlos Eduardo',
+        cpf: CPF_VALIDO,
         email: 'carlos@email.com',
         dataNascimento: new Date('1995-05-14T00:00:00.000Z'),
         passwordHash: hash,
