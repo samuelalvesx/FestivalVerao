@@ -1,13 +1,18 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
-import { calcularIdadeExataEmData } from '../common/utils/idade.util';
+import { limparCpf, validarCpf } from '../common/utils/cpf.util';
+import {
+  calcularIdadeExataEmData,
+  parseDataNascimentoUtc,
+} from '../common/utils/idade.util';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dtos/create-user.dto';
@@ -33,6 +38,8 @@ export interface AuthUserResponse {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
@@ -40,7 +47,11 @@ export class UsersService {
   ) {}
 
   async cadastrar(dto: CreateUserDto): Promise<AuthUserResponse> {
-    const dataNascimento = this.parseDataNascimentoUtc(dto.dataNascimento);
+    if (!validarCpf(dto.cpf)) {
+      throw new BadRequestException('Informe um CPF válido.');
+    }
+
+    const dataNascimento = parseDataNascimentoUtc(dto.dataNascimento);
     const idade = calcularIdadeExataEmData(dataNascimento, new Date());
 
     if (idade < 18) {
@@ -50,13 +61,16 @@ export class UsersService {
     }
 
     const email = dto.email.trim().toLowerCase();
-    const existente = await this.prisma.user.findUnique({
-      where: { email },
+    const cpf = limparCpf(dto.cpf);
+    const existente = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ email }, { cpf }],
+      },
       select: { id: true },
     });
 
     if (existente) {
-      // Tempo constante mesmo quando o e-mail já está cadastrado (anti-enumeração)
+      // Tempo constante mesmo quando o e-mail ou CPF já está cadastrado (anti-enumeração)
       await bcrypt.hash(dto.senha, BCRYPT_ROUNDS);
       throw new BadRequestException(
         'Não foi possível concluir o cadastro. Verifique os dados ou faça login.',
@@ -69,6 +83,7 @@ export class UsersService {
       const user = await this.prisma.user.create({
         data: {
           nomeCompleto: dto.nomeCompleto.trim(),
+          cpf,
           email,
           passwordHash,
           dataNascimento,
@@ -76,6 +91,7 @@ export class UsersService {
         select: {
           id: true,
           nomeCompleto: true,
+          cpf: true,
           email: true,
           dataNascimento: true,
         },
@@ -102,6 +118,7 @@ export class UsersService {
       select: {
         id: true,
         nomeCompleto: true,
+        cpf: true,
         email: true,
         dataNascimento: true,
         passwordHash: true,
@@ -128,6 +145,7 @@ export class UsersService {
       select: {
         id: true,
         nomeCompleto: true,
+        cpf: true,
         email: true,
         dataNascimento: true,
         ativo: true,
@@ -175,11 +193,18 @@ export class UsersService {
         },
       });
 
-      await this.mailService.enviarRecuperacaoSenha(
-        user.email,
-        user.nomeCompleto,
-        rawToken,
-      );
+      void Promise.resolve(
+        this.mailService.enviarRecuperacaoSenha(
+          user.email,
+          user.nomeCompleto,
+          rawToken,
+        ),
+      ).catch(() => {
+        // SMTP indisponível nunca pode alterar status HTTP nem vazar token em logs
+        this.logger.error(
+          'Falha operacional ao enviar e-mail de recuperação de senha.',
+        );
+      });
     }
 
     return mensagemPadrao;
@@ -239,32 +264,9 @@ export class UsersService {
     return {
       id: user.id,
       nomeCompleto: user.nomeCompleto,
+      cpf: user.cpf,
       email: user.email,
       dataNascimento: user.dataNascimento,
     };
-  }
-
-  private parseDataNascimentoUtc(isoDate: string): Date {
-    const matchYmd = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
-    if (!matchYmd) {
-      throw new BadRequestException('Data de nascimento inválida.');
-    }
-
-    const ano = Number(matchYmd[1]);
-    const mes = Number(matchYmd[2]);
-    const dia = Number(matchYmd[3]);
-    const dataUtc = new Date(Date.UTC(ano, mes - 1, dia));
-
-    if (
-      Number.isNaN(dataUtc.getTime()) ||
-      dataUtc.getUTCFullYear() !== ano ||
-      dataUtc.getUTCMonth() !== mes - 1 ||
-      dataUtc.getUTCDate() !== dia ||
-      dataUtc.getTime() > Date.now()
-    ) {
-      throw new BadRequestException('Data de nascimento inválida.');
-    }
-
-    return dataUtc;
   }
 }

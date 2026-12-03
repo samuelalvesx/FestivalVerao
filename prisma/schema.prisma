@@ -60,6 +60,7 @@ model AdminUser {
 model User {
   id                     String    @id @default(uuid())
   nomeCompleto           String    @map("nome_completo") @db.VarChar(150)
+  cpf                    String    @unique @db.Char(11)
   email                  String    @unique @db.VarChar(180)
   passwordHash           String    @map("password_hash") @db.VarChar(255)
   dataNascimento         DateTime  @map("data_nascimento") @db.Date
@@ -105,7 +106,7 @@ model Categoria {
   limiteVagas              Int         @map("limite_vagas")
   idadeMinima              Int?        @map("idade_minima")
   idadeMaxima              Int?        @map("idade_maxima")
-  exigeDeclaracaoCategoria Boolean     @default(false) @map("exige_declaracao_categoria")
+  exigeDeclaracaoCategoria Boolean     @default(true) @map("exige_declaracao_categoria")
   dataHoraInicio           DateTime?   @map("data_hora_inicio")
   inscricoesInicio         DateTime?   @map("inscricoes_inicio")
   inscricoesFim            DateTime?   @map("inscricoes_fim")
@@ -157,6 +158,7 @@ model IntegranteInscricao {
   dataNascimento  DateTime @map("data_nascimento") @db.Date
   telefoneContato String   @map("telefone_contato") @db.VarChar(20)
   emailContato    String   @map("email_contato") @db.VarChar(180)
+  endereco        String   @db.VarChar(191)
   isMenorIdade    Boolean  @default(false) @map("is_menor_idade")
   responsavelNome String?  @map("responsavel_nome") @db.VarChar(150)
   responsavelCpf  String?  @map("responsavel_cpf") @db.Char(11)

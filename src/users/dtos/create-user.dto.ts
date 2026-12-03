@@ -10,7 +10,7 @@ import {
 
 export class CreateUserDto {
   @ApiProperty({
-    example: 'Carlos Eduardo da Silva',
+    example: 'Samuel',
     description: 'Nome completo do representante maior de 18 anos',
   })
   @IsString()
@@ -20,7 +20,16 @@ export class CreateUserDto {
   nomeCompleto!: string;
 
   @ApiProperty({
-    example: 'carlos@email.com',
+    example: '12345678909',
+    description: 'CPF válido do representante (com ou sem máscara)',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'CPF é obrigatório.' })
+  @MaxLength(14, { message: 'CPF deve ter no máximo 14 caracteres.' })
+  cpf!: string;
+
+  @ApiProperty({
+    example: 'samuel@email.com',
     description: 'E-mail único usado para login do representante',
   })
   @IsEmail({}, { message: 'Informe um e-mail válido.' })
@@ -28,14 +37,14 @@ export class CreateUserDto {
   email!: string;
 
   @ApiProperty({
-    example: '1995-05-14',
+    example: '2005-01-28',
     description: 'Data de nascimento no formato YYYY-MM-DD (obrigatório >= 18 anos)',
   })
   @IsDateString({}, { message: 'Informe uma data de nascimento válida (YYYY-MM-DD).' })
   dataNascimento!: string;
 
   @ApiProperty({
-    example: 'SenhaForte123',
+    example: 'senha123',
     minLength: 8,
     maxLength: 100,
     description: 'Senha de acesso com no mínimo 8 caracteres',

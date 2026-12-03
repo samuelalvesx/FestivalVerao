@@ -25,6 +25,8 @@ import {
 import {
   calcularIdadeEsportivaPorAno,
   calcularIdadeExataEmData,
+  mesmaDataUtc,
+  parseDataNascimentoUtc,
 } from '../common/utils/idade.util';
 import {
   categoriaExigeModoMenorPadrao,
@@ -102,6 +104,7 @@ export interface InscricaoDetalheResponse {
     dataNascimento: Date;
     telefoneContato: string;
     emailContato: string;
+    endereco: string;
     isMenorIdade: boolean;
     responsavelNome: string | null;
     responsavelCpf: string | null;
@@ -123,6 +126,7 @@ interface IntegranteValidado {
   dataNascimento: Date;
   telefoneContato: string;
   emailContato: string;
+  endereco: string;
   isMenorIdade: boolean;
   responsavelNome: string | null;
   responsavelCpf: string | null;
@@ -182,19 +186,14 @@ export class InscricoesService {
     private readonly filaEsperaService: FilaEsperaService,
   ) {}
 
-  /**
-   * Cria inscrição de forma atômica sob lock Modalidade -> Categoria, validando
-   * RN-02 (1 categoria por modalidade/CPF), RN-06 (representanteNaEquipe), RN-07
-   * (idade por ano vs menoridade na abertura) e alocação automática em vaga ou fila.
-   */
   async criarInscricao(
     user: AuthenticatedUser,
     dto: CreateInscricaoDto,
   ): Promise<InscricaoDetalheResponse> {
     const agora = new Date();
     const representanteCpf = this.validarCpfObrigatorio(
-      dto.representanteCpf,
-      'CPF do representante inválido.',
+      user.cpf,
+      'CPF do representante inválido na sessão.',
     );
     const representanteTelefone = this.normalizarTelefoneObrigatorio(
       dto.representanteTelefone,
@@ -224,7 +223,7 @@ export class InscricoesService {
       cpfsPreliminares.add(cpfLimpo);
     }
 
-    const dataNascPrimeiro = this.parseDataNascimentoUtc(
+    const dataNascPrimeiro = parseDataNascimentoUtc(
       dto.integrantes[0].dataNascimento,
     );
     const cpfPrimeiro = limparCpf(dto.integrantes[0].cpf);
@@ -232,17 +231,17 @@ export class InscricoesService {
     if (dto.representanteNaEquipe) {
       if (cpfPrimeiro !== representanteCpf) {
         throw new BadRequestException(
-          'Quando o representante faz parte da equipe, o Integrante 1 deve possuir o mesmo CPF do representante.',
+          'Como você marcou que faz parte da equipe, o 1º atleta precisa ter o seu CPF.',
         );
       }
-      if (!this.mesmaDataUtc(dataNascPrimeiro, user.dataNascimento)) {
+      if (!mesmaDataUtc(dataNascPrimeiro, user.dataNascimento)) {
         throw new BadRequestException(
-          'Quando o representante faz parte da equipe, a data de nascimento do Integrante 1 deve coincidir com a do representante.',
+          'Como você marcou que faz parte da equipe, a data de nascimento do 1º atleta precisa ser igual à da sua conta.',
         );
       }
     } else if (cpfsPreliminares.has(representanteCpf)) {
       throw new BadRequestException(
-        'O CPF do representante não pode constar entre os integrantes quando ele não faz parte da equipe.',
+        'Seu CPF aparece na lista de atletas. Marque "Faço parte da equipe" ou informe outro participante.',
       );
     }
 
@@ -345,6 +344,7 @@ export class InscricoesService {
                   dataNascimento: item.dataNascimento,
                   telefoneContato: item.telefoneContato,
                   emailContato: item.emailContato,
+                  endereco: item.endereco,
                   isMenorIdade: item.isMenorIdade,
                   responsavelNome: item.responsavelNome,
                   responsavelCpf: item.responsavelCpf,
@@ -375,10 +375,6 @@ export class InscricoesService {
     return this.buscarMinhaInscricaoPorId(user.id, inscricaoId);
   }
 
-  /**
-   * Lista todas as inscrições do representante autenticado com posição dinâmica na fila
-   * e checklist documental calculado.
-   */
   async listarMinhasInscricoes(
     userId: string,
   ): Promise<InscricaoDetalheResponse[]> {
@@ -393,9 +389,6 @@ export class InscricoesService {
     );
   }
 
-  /**
-   * Retorna os detalhes completos de uma inscrição conferindo propriedade do representante.
-   */
   async buscarMinhaInscricaoPorId(
     userId: string,
     inscricaoId: string,
@@ -418,11 +411,6 @@ export class InscricoesService {
     return this.montarDetalheComPosicaoFila(inscricao);
   }
 
-  /**
-   * Substitui os dados de um integrante durante a janela aberta, removendo apenas os
-   * documentos daquele integrante (com expurgo físico pós-commit) e recalculando o status
-   * via máquina de estados unificada sem mascarar recusas de outros membros.
-   */
   async substituirIntegrante(
     user: AuthenticatedUser,
     inscricaoId: string,
@@ -507,12 +495,12 @@ export class InscricoesService {
       if (inscricao.representanteNaEquipe && integranteAlvo.ordem === 1) {
         if (validado.cpf !== inscricao.representanteCpf) {
           throw new BadRequestException(
-            'Quando o representante faz parte da equipe, o CPF do Integrante 1 não pode ser substituído.',
+            'Como você faz parte da equipe, não é possível trocar o CPF do 1º atleta.',
           );
         }
-        if (!this.mesmaDataUtc(validado.dataNascimento, user.dataNascimento)) {
+        if (!mesmaDataUtc(validado.dataNascimento, user.dataNascimento)) {
           throw new BadRequestException(
-            'Quando o representante faz parte da equipe, a data de nascimento do Integrante 1 deve coincidir com a do representante.',
+            'Como você faz parte da equipe, a data de nascimento do 1º atleta precisa continuar igual à da sua conta.',
           );
         }
       }
@@ -522,7 +510,7 @@ export class InscricoesService {
         validado.cpf === inscricao.representanteCpf
       ) {
         throw new BadRequestException(
-          'O CPF do representante não pode constar como integrante quando ele não faz parte da equipe.',
+          'Seu CPF aparece na lista de atletas. Marque "Faço parte da equipe" ou informe outro participante.',
         );
       }
 
@@ -567,6 +555,7 @@ export class InscricoesService {
           dataNascimento: validado.dataNascimento,
           telefoneContato: validado.telefoneContato,
           emailContato: validado.emailContato,
+          endereco: validado.endereco,
           isMenorIdade: validado.isMenorIdade,
           responsavelNome: validado.responsavelNome,
           responsavelCpf: validado.responsavelCpf,
@@ -618,11 +607,6 @@ export class InscricoesService {
     return this.buscarMinhaInscricaoPorId(user.id, inscricaoId);
   }
 
-  /**
-   * Cancela a inscrição do representante, promove o próximo da lista de espera apenas
-   * se houver capacidade real disponível (limiteVagas - vagasOcupadasRestantes > 0)
-   * e exclui fisicamente os arquivos após o commit da transação.
-   */
   async cancelarPorRepresentante(
     userId: string,
     inscricaoId: string,
@@ -825,12 +809,18 @@ export class InscricoesService {
       input.cpf,
       `CPF inválido para o integrante ${nomeCompleto || 'informado'}.`,
     );
-    const dataNascimento = this.parseDataNascimentoUtc(input.dataNascimento);
+    const dataNascimento = parseDataNascimentoUtc(input.dataNascimento);
     const telefoneContato = this.normalizarTelefoneObrigatorio(
       input.telefoneContato,
       `Telefone de contato de ${nomeCompleto || 'integrante'}`,
     );
     const emailContato = input.emailContato.trim().toLowerCase();
+    const endereco = input.endereco.trim();
+    if (endereco.length < 5) {
+      throw new BadRequestException(
+        `Endereço de ${nomeCompleto || 'integrante'} deve ter pelo menos 5 caracteres.`,
+      );
+    }
 
     const idadeEsportiva = calcularIdadeEsportivaPorAno(
       dataNascimento,
@@ -867,6 +857,7 @@ export class InscricoesService {
         dataNascimento,
         telefoneContato,
         emailContato,
+        endereco,
         isMenorIdade: false,
         responsavelNome: null,
         responsavelCpf: null,
@@ -903,6 +894,7 @@ export class InscricoesService {
       dataNascimento,
       telefoneContato,
       emailContato,
+      endereco,
       isMenorIdade: true,
       responsavelNome,
       responsavelCpf,
@@ -955,38 +947,6 @@ export class InscricoesService {
       );
     }
     return limpo;
-  }
-
-  private parseDataNascimentoUtc(isoDate: string): Date {
-    const matchYmd = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
-    if (!matchYmd) {
-      throw new BadRequestException('Data de nascimento inválida.');
-    }
-
-    const ano = Number(matchYmd[1]);
-    const mes = Number(matchYmd[2]);
-    const dia = Number(matchYmd[3]);
-    const dataUtc = new Date(Date.UTC(ano, mes - 1, dia));
-
-    if (
-      Number.isNaN(dataUtc.getTime()) ||
-      dataUtc.getUTCFullYear() !== ano ||
-      dataUtc.getUTCMonth() !== mes - 1 ||
-      dataUtc.getUTCDate() !== dia ||
-      dataUtc.getTime() > Date.now()
-    ) {
-      throw new BadRequestException('Data de nascimento inválida.');
-    }
-
-    return dataUtc;
-  }
-
-  private mesmaDataUtc(a: Date, b: Date): boolean {
-    return (
-      a.getUTCFullYear() === b.getUTCFullYear() &&
-      a.getUTCMonth() === b.getUTCMonth() &&
-      a.getUTCDate() === b.getUTCDate()
-    );
   }
 
   private gerarCodigoProtocolo(anoReferencia: number): string {
@@ -1095,6 +1055,7 @@ export class InscricoesService {
         dataNascimento: i.dataNascimento,
         telefoneContato: i.telefoneContato,
         emailContato: i.emailContato,
+        endereco: i.endereco,
         isMenorIdade: i.isMenorIdade,
         responsavelNome: i.responsavelNome,
         responsavelCpf: i.responsavelCpf,

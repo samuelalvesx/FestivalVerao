@@ -40,6 +40,7 @@ describe('UserJwtStrategy', () => {
     const user = {
       id: 'user-1',
       nomeCompleto: 'Carlos Eduardo',
+      cpf: '52998224725',
       email: 'carlos@email.com',
       dataNascimento: new Date('1995-05-14T00:00:00.000Z'),
       ativo: true,
@@ -55,6 +56,7 @@ describe('UserJwtStrategy', () => {
     expect(res).toEqual({
       id: 'user-1',
       nomeCompleto: 'Carlos Eduardo',
+      cpf: '52998224725',
       email: 'carlos@email.com',
       dataNascimento: user.dataNascimento,
     });

@@ -35,10 +35,45 @@ export interface ModalidadePublicaDto {
   local: string;
   dataResumo: string;
   horarioResumo: string;
-  contatoNome: string | null;
-  contatoWhatsapp: string | null;
   categorias: CategoriaDisponibilidadeDto[];
 }
+
+const MODALIDADE_PUBLICA_SELECT = {
+  id: true,
+  nome: true,
+  slug: true,
+  descricao: true,
+  local: true,
+  dataResumo: true,
+  horarioResumo: true,
+  categorias: {
+    orderBy: { nome: 'asc' as const },
+    select: {
+      id: true,
+      nome: true,
+      slug: true,
+      tamanhoEquipe: true,
+      limiteVagas: true,
+      idadeMinima: true,
+      idadeMaxima: true,
+      exigeDeclaracaoCategoria: true,
+      dataHoraInicio: true,
+      inscricoesInicio: true,
+      inscricoesFim: true,
+      inscricoesAbertas: true,
+      inscricoes: {
+        where: {
+          status: {
+            not: InscricaoStatus.CANCELADA,
+          },
+        },
+        select: {
+          status: true,
+        },
+      },
+    },
+  },
+};
 
 @Injectable()
 export class ModalidadesService {
@@ -48,23 +83,7 @@ export class ModalidadesService {
     const modalidades = await this.prisma.modalidade.findMany({
       where: { ativa: true },
       orderBy: { nome: 'asc' },
-      include: {
-        categorias: {
-          orderBy: { nome: 'asc' },
-          include: {
-            inscricoes: {
-              where: {
-                status: {
-                  not: InscricaoStatus.CANCELADA,
-                },
-              },
-              select: {
-                status: true,
-              },
-            },
-          },
-        },
-      },
+      select: MODALIDADE_PUBLICA_SELECT,
     });
 
     const agora = new Date();
@@ -77,23 +96,7 @@ export class ModalidadesService {
         slug,
         ativa: true,
       },
-      include: {
-        categorias: {
-          orderBy: { nome: 'asc' },
-          include: {
-            inscricoes: {
-              where: {
-                status: {
-                  not: InscricaoStatus.CANCELADA,
-                },
-              },
-              select: {
-                status: true,
-              },
-            },
-          },
-        },
-      },
+      select: MODALIDADE_PUBLICA_SELECT,
     });
 
     if (!modalidade) {
@@ -112,8 +115,6 @@ export class ModalidadesService {
       local: string;
       dataResumo: string;
       horarioResumo: string;
-      contatoNome: string | null;
-      contatoWhatsapp: string | null;
       categorias: Array<{
         id: string;
         nome: string;
@@ -178,8 +179,6 @@ export class ModalidadesService {
       local: modalidade.local,
       dataResumo: modalidade.dataResumo,
       horarioResumo: modalidade.horarioResumo,
-      contatoNome: modalidade.contatoNome,
-      contatoWhatsapp: modalidade.contatoWhatsapp,
       categorias,
     };
   }
