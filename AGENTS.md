@@ -16,7 +16,7 @@ npm run build            # Compila via tsc --project tsconfig.build.json
 npm audit                # Verifica vulnerabilidades conhecidas
 npm run prisma:validate  # Valida schema.prisma
 npm run prisma:migrate   # Aplica/cria migrations em desenvolvimento
-npm run prisma:seed      # Popula 12 modalidades, 59 categorias e admin inicial
+npm run prisma:seed      # Popula 12 modalidades, 68 categorias e admin inicial
 ```
 
 ## Convenções do Repositório

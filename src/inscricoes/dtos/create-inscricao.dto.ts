@@ -19,7 +19,7 @@ import {
 
 export class IntegranteInputDto {
   @ApiProperty({
-    example: 'Ana Beatriz Costa',
+    example: 'Samuel',
     description: 'Nome completo do atleta integrante',
   })
   @IsString()
@@ -33,7 +33,7 @@ export class IntegranteInputDto {
   nomeCompleto!: string;
 
   @ApiProperty({
-    example: '52998224725',
+    example: '12345678909',
     description: 'CPF válido do integrante (com ou sem máscara)',
   })
   @IsString()
@@ -42,7 +42,7 @@ export class IntegranteInputDto {
   cpf!: string;
 
   @ApiProperty({
-    example: '2005-03-20',
+    example: '2005-01-28',
     description: 'Data de nascimento no formato YYYY-MM-DD',
   })
   @IsDateString(
@@ -67,7 +67,7 @@ export class IntegranteInputDto {
   telefoneContato!: string;
 
   @ApiProperty({
-    example: 'atleta@email.com',
+    example: 'samuel@email.com',
     description:
       'E-mail de contato do atleta (ou do responsável legal se menor de 18 anos)',
   })
