@@ -1,15 +1,8 @@
-import {
-  BadRequestException,
-  HttpException,
-  HttpStatus,
-  Logger,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
-import { LoginAttemptService } from '../common/security/login-attempt.service';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from './users.service';
@@ -45,12 +38,6 @@ describe('UsersService', () => {
     enviarRecuperacaoSenha: jest.fn(),
   };
 
-  const mockLoginAttemptService = {
-    verificarBloqueio: jest.fn(),
-    registrarFalha: jest.fn(),
-    limparTentativas: jest.fn(),
-  };
-
   beforeEach(async () => {
     jest.clearAllMocks();
 
@@ -60,7 +47,6 @@ describe('UsersService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: mockJwtService },
         { provide: MailService, useValue: mockMailService },
-        { provide: LoginAttemptService, useValue: mockLoginAttemptService },
       ],
     }).compile();
 
@@ -184,34 +170,6 @@ describe('UsersService', () => {
       expect(res.accessToken).toBe('jwt.token.mock');
       expect(res.user.email).toBe('carlos@email.com');
       expect((res.user as unknown as Record<string, unknown>).passwordHash).toBeUndefined();
-      expect(mockLoginAttemptService.verificarBloqueio).toHaveBeenCalledWith(
-        'user:carlos@email.com',
-      );
-      expect(mockLoginAttemptService.limparTentativas).toHaveBeenCalledWith(
-        'user:carlos@email.com',
-      );
-    });
-
-    it('deve bloquear login quando LoginAttemptService indicar conta bloqueada e registrar falhas na senha inválida', async () => {
-      mockLoginAttemptService.verificarBloqueio.mockImplementationOnce(() => {
-        throw new HttpException(
-          'Muitas tentativas de login.',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      });
-
-      await expect(
-        service.login({ email: 'carlos@email.com', senha: '123' }),
-      ).rejects.toThrow(HttpException);
-      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-
-      mockPrisma.user.findUnique.mockResolvedValueOnce(null);
-      await expect(
-        service.login({ email: 'carlos@email.com', senha: '123' }),
-      ).rejects.toThrow(UnauthorizedException);
-      expect(mockLoginAttemptService.registrarFalha).toHaveBeenCalledWith(
-        'user:carlos@email.com',
-      );
     });
 
     it('deve executar bcrypt.compare com dummy hash e lançar a mesma mensagem quando e-mail não existir, estiver inativo ou senha errada', async () => {

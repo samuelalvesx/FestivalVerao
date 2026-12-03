@@ -8,7 +8,6 @@ import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
-import { LoginAttemptService } from '../common/security/login-attempt.service';
 import { limparCpf, validarCpf } from '../common/utils/cpf.util';
 import {
   calcularIdadeExataEmData,
@@ -45,7 +44,6 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly mailService: MailService,
-    private readonly loginAttemptService: LoginAttemptService,
   ) {}
 
   async cadastrar(dto: CreateUserDto): Promise<AuthUserResponse> {
@@ -115,9 +113,6 @@ export class UsersService {
 
   async login(dto: LoginUserDto): Promise<AuthUserResponse> {
     const email = dto.email.trim().toLowerCase();
-    const attemptKey = `user:${email}`;
-    this.loginAttemptService.verificarBloqueio(attemptKey);
-
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: {
@@ -138,11 +133,9 @@ export class UsersService {
     );
 
     if (!user || !user.ativo || !senhaValida) {
-      this.loginAttemptService.registrarFalha(attemptKey);
       throw new UnauthorizedException('E-mail ou senha inválidos.');
     }
 
-    this.loginAttemptService.limparTentativas(attemptKey);
     return this.montarAuthResponse(user);
   }
 
