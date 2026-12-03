@@ -34,7 +34,14 @@ async function bootstrap() {
         'API de inscrições, controle automático de vagas, lista de espera e validação documental.',
       )
       .setVersion('1.0.0')
-      .addBearerAuth()
+      .addBearerAuth(
+        { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        'user-jwt',
+      )
+      .addBearerAuth(
+        { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        'admin-jwt',
+      )
       .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);

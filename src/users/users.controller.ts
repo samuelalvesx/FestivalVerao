@@ -45,7 +45,7 @@ export class UsersController {
 
   @Get('me')
   @UseGuards(UserJwtGuard)
-  @ApiBearerAuth()
+  @ApiBearerAuth('user-jwt')
   @ApiOperation({
     summary: 'Retorna os dados do representante autenticado',
   })
